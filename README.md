@@ -73,6 +73,8 @@ Barbearia, oficina mecânica, advocacia, clínica ou consultório, pet shop, lav
 - **Visão geral** com indicadores e gráficos que mudam conforme o modelo de negócio.
 - **Agenda** nas visões diária, semanal e mensal, com fechamento do atendimento (pagamento ou falta), cancelamento e remarcação pelo painel.
 - **Bloqueios**: folga, feriado ou férias, de um profissional ou da empresa toda, por dia inteiro ou por horário. Nesses períodos o cliente não consegue agendar. Ao bloquear, o painel avisa quais atendimentos já marcados caem no período, sem cancelar nada sozinho. Só dono e administrador criam e removem.
+- **Pacotes de sessões**: o cliente compra um pacote de um serviço (ex.: 8 aulas), com preço e validade opcionais. Cada atendimento concluído desconta uma sessão sozinho, usando primeiro o pacote que vence antes. Falta, cancelamento, outro serviço, pacote vencido ou sem saldo não consomem. A equipe vê o saldo na página do cliente.
+- **Atendimentos recorrentes (clientes fixos)**: marca de uma vez um ciclo semanal, quinzenal ou a cada 4 semanas, de 2 a 52 datas, no mesmo horário. Cada data é conferida contra bloqueios, outros atendimentos e o expediente do profissional. As que não servem são puladas e a tela diz o motivo de cada uma. O ciclo inteiro pode ser cancelado de uma vez, e só os atendimentos futuros e ainda abertos são afetados.
 - **Fila de espera**: quando um atendimento é cancelado e o horário fica livre, as 3 pessoas mais antigas daquele dia, cujo serviço realmente cabe na vaga, são marcadas como avisadas. O painel traz o link do WhatsApp com a mensagem pronta. Cada pessoa é avisada uma vez.
 - **Solicitações**: aprovar ou recusar com confirmação. Aprovar abre uma ordem de serviço.
 - **Ordens de serviço** com status, histórico de mudanças e veículo, quando houver.
@@ -179,6 +181,10 @@ As migrations ficam em `supabase/migrations/` e precisam ser aplicadas **na orde
 | 22 | `20261116002100_fila_de_espera.sql` | Tabela da fila de espera, com RLS e telefone único por dia |
 | 23 | `20261116002200_entrar_e_sair_da_fila.sql` | Entrar e sair da fila sem login, com limites contra abuso |
 | 24 | `20261116002300_aviso_da_fila_no_cancelamento.sql` | Cancelamento avisa a fila e registra a notificação |
+| 25 | `20261116002400_pacotes_do_cliente.sql` | Tabela de pacotes de sessões e função de cadastro |
+| 26 | `20261116002500_consumo_do_pacote.sql` | Concluir o atendimento consome uma sessão do pacote |
+| 27 | `20261116002600_recorrencia_de_atendimentos.sql` | Geração do ciclo de atendimentos recorrentes |
+| 28 | `20261116002700_cancelar_ciclo.sql` | Cancelamento dos atendimentos futuros de um ciclo |
 
 Em *Authentication > Providers*, mantenha o login por e-mail e senha habilitado. Para testes locais, desative a confirmação obrigatória de e-mail se quiser entrar logo após o cadastro.
 
@@ -203,9 +209,9 @@ O projeto roda na Vercel, com o diretório `web/` como raiz do build. Configure 
 npm run test:db
 ```
 
-Resultado esperado: as cinco suítes com todas as verificações em `PASS` (24, 21, 14, 21, 25 e 41 verificações).
+Resultado esperado: as oito suítes com todas as verificações em `PASS` (24, 21, 14, 21, 25, 41, 29 e 35 verificações).
 
-**Web** (dentro de `web/`). Testes unitários das funções puras de mapeamento e do CSV (76 testes):
+**Web** (dentro de `web/`). Testes unitários das funções puras de mapeamento e do CSV (109 testes):
 
 ```bash
 cd web
@@ -267,6 +273,8 @@ AgendFix/
 - A proteção contra robôs (CAPTCHA) ainda não está ligada nos formulários públicos.
 - O token de consulta aparece na URL. Ele pode ficar no histórico do navegador e em logs de acesso.
 - O painel ainda não passou por uma rodada completa de testes manuais no navegador depois da separação em camadas (services, mappers e dto).
+- O valor de um pacote não entra nos relatórios de receita. A receita conta o que é registrado em cada atendimento concluído, então a venda do pacote não aparece sozinha.
+- O ciclo recorrente respeita o expediente semanal do profissional, mas não trata feriados automaticamente: use os bloqueios de agenda para os dias sem atendimento.
 - Hospedagem para uso comercial ainda não definida.
 
 ## Autor
