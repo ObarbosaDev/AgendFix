@@ -10,6 +10,7 @@ import { motion } from "framer-motion"; // animação do destaque do item ativo
 import {
   BarChart3,
   CalendarDays,
+  CalendarOff,
   Check,
   ClipboardList,
   Copy,
@@ -30,6 +31,7 @@ import { cn } from "@/lib/utils"; // junta classes CSS
 const items = [
   { href: "/app", label: "Início", icon: Home },
   { href: "/app/agenda", label: "Agenda", icon: CalendarDays },
+  { href: "/app/bloqueios", label: "Bloqueios", icon: CalendarOff },
   { href: "/app/solicitacoes", label: "Solicitações", icon: Inbox },
   { href: "/app/ordens", label: "Ordens de serviço", icon: ClipboardList },
   { href: "/app/clientes", label: "Clientes", icon: UserRound },

@@ -3,7 +3,7 @@
 import { Suspense } from "react";
 import Link from "next/link";
 import { connection } from "next/server";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { CalendarOff, ChevronLeft, ChevronRight } from "lucide-react";
 import { CancelAppointment } from "@/components/app/actions/cancel-appointment";
 import { RescheduleAppointment } from "@/components/app/actions/reschedule-appointment";
 import { OutcomeActions } from "@/components/app/actions/outcome-actions";
@@ -11,7 +11,9 @@ import { MonthCalendar } from "@/components/app/agenda/month-calendar";
 import { cn } from "@/lib/utils";
 import { dayRange, formatTime, getCurrentCompany, todayInSaoPaulo } from "@/lib/company";
 import { getAppointmentsInRange, getMonthStatuses } from "@/services/agenda.service";
+import { getExceptionsInRange } from "@/services/bloqueios.service";
 import { buildMonthCounts, first, formatMoney, summarizeDay } from "@/mappers/agenda.mapper";
+import { exceptionScope, formatExceptionPeriod } from "@/mappers/bloqueios.mapper";
 import type { AppointmentRowDTO } from "@/dto/agenda.dto";
 
 // Tradução dos códigos de pagamento para o texto da tela.
@@ -78,10 +80,11 @@ async function AgendaContent({
   const nextMonth = month === 12 ? `${year + 1}-01-01` : `${year}-${String(month + 1).padStart(2, "0")}-01`;
   const monthEnd = `${nextMonth}T00:00:00-03:00`;
 
-  // Busca o dia e o mês em paralelo.
-  const [{ data: rows, error: rowsError }, { data: monthRows, error: monthError }] = await Promise.all([
+  // Busca o dia, o mês e os bloqueios do período exibido em paralelo.
+  const [{ data: rows, error: rowsError }, { data: monthRows, error: monthError }, { data: blocks }] = await Promise.all([
     getAppointmentsInRange(supabase, semana ? weekRange : range),
     getMonthStatuses(supabase, monthStart, monthEnd),
+    getExceptionsInRange(supabase, semana ? weekRange : range),
   ]);
 
   // Contagem por dia para o calendário, e resumo do dia para o topo da lista.
@@ -134,6 +137,27 @@ async function AgendaContent({
 
       {/* Calendário do mês, com a contagem de cada dia. */}
       <MonthCalendar year={year} month={month} counts={counts} selected={date} today={today} />
+
+      {/* Bloqueios do período exibido: o cliente não consegue agendar nesses horários. */}
+      {blocks && blocks.length > 0 && (
+        <aside role="status" className="flex flex-col gap-2 rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4 text-sm">
+          <p className="flex items-center gap-2 font-medium">
+            <CalendarOff className="h-4 w-4" aria-hidden />
+            Agenda bloqueada {semana ? "nesta semana" : "neste dia"}
+          </p>
+          <ul className="flex flex-col gap-1 text-muted-foreground">
+            {blocks.map((block) => (
+              <li key={block.id}>
+                {formatExceptionPeriod(block.starts_at, block.ends_at)} · {exceptionScope(block)}
+                {block.reason ? ` · ${block.reason}` : ""}
+              </li>
+            ))}
+          </ul>
+          <Link href="/app/bloqueios" className="w-fit font-medium underline underline-offset-2">
+            Gerenciar bloqueios
+          </Link>
+        </aside>
+      )}
 
       <section className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">

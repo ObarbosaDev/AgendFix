@@ -31,5 +31,7 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: npm run lint
+      # Gera os tipos de rotas e layouts (LayoutProps etc.), que só existem depois do typegen ou do build.
+      - run: npx next typegen
       - run: npx tsc --noEmit
       - run: npm test
