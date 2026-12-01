@@ -6,6 +6,7 @@
 import Link from "next/link"; // link para a consulta do agendamento
 import { useEffect, useMemo, useState, useTransition } from "react"; // estado, efeitos, cálculo memorizado e transição
 import { AlertCircle, ArrowLeft, Check, Loader2 } from "lucide-react"; // ícones
+import { WaitlistForm } from "@/components/booking/waitlist-form"; // fila de espera, quando o dia está lotado
 import { createClient } from "@/lib/supabase/client"; // cliente do navegador
 import { cn } from "@/lib/utils"; // junta classes CSS
 
@@ -275,7 +276,19 @@ export function BookingFlow({ slug, info }: { slug: string; info: Info }) {
           {slots === null ? (
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden />
           ) : slots.length === 0 ? (
-            <p className="text-sm text-muted-foreground">Sem horário livre neste dia. Escolha outra data.</p>
+            <div className="flex flex-col gap-3">
+              <p className="text-sm text-muted-foreground">Sem horário livre neste dia. Escolha outra data ou entre na fila.</p>
+              {/* O key reinicia o formulário quando o cliente troca de dia, serviço ou profissional. */}
+              {serviceId && (
+                <WaitlistForm
+                  key={`${serviceId}-${employeeId}-${date}`}
+                  slug={slug}
+                  serviceId={serviceId}
+                  employeeId={employeeId === "any" ? null : employeeId}
+                  date={date}
+                />
+              )}
+            </div>
           ) : (
             <div className="grid grid-cols-3 gap-2 md:grid-cols-6">
               {slots.map((slot) => {
