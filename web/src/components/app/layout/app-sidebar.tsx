@@ -9,6 +9,7 @@ import { useState } from "react"; // estado do botão de copiar
 import { motion } from "framer-motion"; // animação do destaque do item ativo
 import {
   BarChart3,
+  BellRing,
   CalendarDays,
   CalendarOff,
   Check,
@@ -32,6 +33,7 @@ const items = [
   { href: "/app", label: "Início", icon: Home },
   { href: "/app/agenda", label: "Agenda", icon: CalendarDays },
   { href: "/app/bloqueios", label: "Bloqueios", icon: CalendarOff },
+  { href: "/app/fila", label: "Fila de espera", icon: BellRing },
   { href: "/app/solicitacoes", label: "Solicitações", icon: Inbox },
   { href: "/app/ordens", label: "Ordens de serviço", icon: ClipboardList },
   { href: "/app/clientes", label: "Clientes", icon: UserRound },
