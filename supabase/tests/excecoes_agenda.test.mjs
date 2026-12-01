@@ -15,6 +15,7 @@ const MIGRATIONS = [
   "../migrations/20261116000100_revoga_anon.sql",
   "../migrations/20261116000200_operacoes.sql",
   "../migrations/20261116000300_agendamento_publico.sql",
+  "../migrations/20261116002000_bloqueio_de_agenda.sql",
 ].map((p) => readFileSync(new URL(p, import.meta.url), "utf8"));
 
 const db = new PGlite({ extensions: { btree_gist } }); // banco de teste novo
@@ -124,6 +125,69 @@ check("feriado zera os horários do Pedro", (await livres(EMP_B)) === 0, `n=${aw
 // --- Validação do banco ---
 const invertido = await as("authenticated", "insert into public.availability_exceptions (company_id, starts_at, ends_at) values ($1,$2,$3)", [COMP, at("11:00"), at("10:00")]);
 check("bloqueio com fim antes do início é recusado", invertido.error !== null, invertido.error?.message ?? "aceito (falha)");
+
+// --- Função app_create_availability_exception ---
+// Usa a segunda-feira seguinte, que ainda não tem bloqueio nenhum.
+const d2 = new Date(`${DATE}T12:00:00`);
+d2.setDate(d2.getDate() + 7);
+const DATE2 = d2.toISOString().slice(0, 10);
+const at2 = (hhmm) => `${DATE2}T${hhmm}:00-03:00`;
+const criar = (emp, from, to, reason = null) =>
+  as("authenticated", "select public.app_create_availability_exception($1,$2,$3,$4,$5) as r", [COMP, emp, from, to, reason]);
+
+// Quem não é da empresa e o visitante não conseguem criar bloqueio.
+const STRANGER = "22222222-2222-2222-2222-222222222222";
+await db.query("insert into auth.users (id, email) values ($1, 'fora@x.com')", [STRANGER]);
+await db.exec("begin");
+await db.exec(`set local role authenticated; select set_config('request.jwt.claims', '${JSON.stringify({ sub: STRANGER, role: "authenticated" })}', true);`);
+const deFora = await db
+  .query("select public.app_create_availability_exception($1,null,$2,$3,'x') as r", [COMP, at2("09:00"), at2("10:00")])
+  .then((r) => ({ error: null, r }), (error) => ({ error }));
+await db.exec("rollback");
+check("usuário de outra empresa não cria bloqueio pela função", deFora.error !== null, deFora.error?.message ?? "criou (falha)");
+const visitante = await as("anon", "select public.app_create_availability_exception($1,null,$2,$3,'x') as r", [COMP, at2("09:00"), at2("10:00")]);
+check("visitante não executa a função", visitante.error !== null, visitante.error?.message ?? "executou (falha)");
+
+// Validações de entrada.
+const invertida = await criar(EMP_A, at2("11:00"), at2("10:00"));
+check("período com fim antes do início é recusado", invertida.error?.message === "período inválido", invertida.error?.message);
+const igual = await criar(EMP_A, at2("10:00"), at2("10:00"));
+check("período de duração zero é recusado", igual.error?.message === "período inválido", igual.error?.message);
+const longo = await criar(EMP_A, at2("10:00"), at2("11:00"), "x".repeat(121));
+check("motivo com mais de 120 caracteres é recusado", longo.error?.message === "motivo muito longo", longo.error?.message);
+const alheio = await criar("33333333-3333-3333-3333-333333333333", at2("10:00"), at2("11:00"));
+check("profissional que não é da empresa é recusado", alheio.error?.message === "profissional inválido", alheio.error?.message);
+
+// Motivo só com espaços vira vazio.
+const semMotivo = await criar(EMP_A, at2("11:30"), at2("12:00"), "   ");
+const salvo = await db.query("select reason from public.availability_exceptions where id = $1", [semMotivo.rows[0]?.r?.id]);
+check("motivo só com espaços é gravado como vazio", !semMotivo.error && salvo.rows[0]?.reason === null, semMotivo.error?.message);
+
+// Atendimentos já marcados: João às 09:00 e às 10:00, Pedro às 10:00.
+const marca = (emp, hhmm) =>
+  as("anon", "select public.public_create_booking('barbearia-central', $1, $2, $3, 'Cliente Teste', '(11) 97777-6666') as r", [SVC, emp, at2(hhmm)]);
+await marca(EMP_A, "09:00");
+await marca(EMP_A, "10:00");
+await marca(EMP_B, "10:00");
+
+// Bloqueio do João das 09:30 às 10:30 atravessa só o das 10:00 (o das 09:00 termina às 09:30).
+const bloqJoao = await criar(EMP_A, at2("09:30"), at2("10:30"), "dentista");
+check("bloqueio devolve só o atendimento atravessado", !bloqJoao.error && bloqJoao.rows[0].r.conflicts.length === 1, bloqJoao.error?.message ?? `n=${bloqJoao.rows[0]?.r?.conflicts?.length}`);
+check("atendimento que termina quando o bloqueio começa não conta", bloqJoao.rows[0]?.r?.conflicts?.[0]?.employee_id === EMP_A);
+
+// O bloqueio não cancela nada: os atendimentos continuam ativos.
+const ativos = await db.query("select count(*)::int as n from public.appointments where status <> 'cancelled' and starts_at::date = $1::date", [DATE2]);
+check("o bloqueio não cancela atendimentos sozinho (3 seguem ativos)", ativos.rows[0].n === 3, `n=${ativos.rows[0].n}`);
+
+// Bloqueio da empresa toda das 09:30 às 10:30 atravessa o do João e o do Pedro às 10:00.
+const bloqTodos = await criar(null, at2("09:30"), at2("10:30"), "reunião");
+check("bloqueio da empresa toda devolve atendimentos de todos os profissionais", !bloqTodos.error && bloqTodos.rows[0].r.conflicts.length === 2, bloqTodos.error?.message ?? `n=${bloqTodos.rows[0]?.r?.conflicts?.length}`);
+
+// Atendimento cancelado não conta como atingido.
+// Cancela o atendimento do João às 10:00 direto no banco e cria um bloqueio sobre o horário dele.
+await db.query("update public.appointments set status = 'cancelled' where employee_id = $1 and starts_at = $2", [EMP_A, at2("10:00")]);
+const semAtingidos = await criar(EMP_A, at2("10:00"), at2("10:30"));
+check("atendimento cancelado não aparece como atingido", !semAtingidos.error && semAtingidos.rows[0].r.conflicts.length === 0, semAtingidos.error?.message ?? `n=${semAtingidos.rows[0]?.r?.conflicts?.length}`);
 
 // Resumo final.
 const failed = results.filter((r) => !r.ok).length;
