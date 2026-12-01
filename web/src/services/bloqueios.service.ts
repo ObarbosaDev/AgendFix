@@ -16,6 +16,18 @@ export async function getActiveExceptions(supabase: SupabaseClient, nowIso: stri
     .returns<ExceptionRowDTO[]>();
 }
 
+// Busca os profissionais ativos, para escolher a quem o bloqueio se aplica.
+// Entrada: cliente do Supabase.
+// Saída: lista de id e nome, em ordem alfabética.
+export async function getEmployeeOptions(supabase: SupabaseClient) {
+  return supabase
+    .from("employees")
+    .select("id, display_name")
+    .eq("active", true)
+    .order("display_name")
+    .returns<{ id: string; display_name: string }[]>();
+}
+
 // Busca os bloqueios que tocam um intervalo, para a agenda marcar os horários bloqueados.
 // Entrada: cliente, início e fim do intervalo em ISO.
 // Saída: bloqueios que se sobrepõem ao intervalo.
@@ -39,15 +51,15 @@ export async function createException(
   supabase: SupabaseClient,
   input: { companyId: string; employeeId: string | null; startsAt: string; endsAt: string; reason: string | null },
 ) {
-  return supabase
-    .rpc("app_create_availability_exception", {
-      p_company_id: input.companyId,
-      p_employee_id: input.employeeId,
-      p_starts_at: input.startsAt,
-      p_ends_at: input.endsAt,
-      p_reason: input.reason,
-    })
-    .returns<CreateExceptionResultDTO>();
+  const { data, error } = await supabase.rpc("app_create_availability_exception", {
+    p_company_id: input.companyId,
+    p_employee_id: input.employeeId,
+    p_starts_at: input.startsAt,
+    p_ends_at: input.endsAt,
+    p_reason: input.reason,
+  });
+  // A função devolve um objeto JSON; o Supabase o entrega sem tipo, então fixamos o formato aqui.
+  return { data: data as CreateExceptionResultDTO | null, error };
 }
 
 // Remove um bloqueio. A permissão (só dono e administrador) é conferida pelo banco.
