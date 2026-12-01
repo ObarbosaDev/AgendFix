@@ -71,6 +71,7 @@ Barbearia, oficina mecânica, advocacia, clínica ou consultório, pet shop, lav
 
 - **Visão geral** com indicadores e gráficos que mudam conforme o modelo de negócio.
 - **Agenda** nas visões diária, semanal e mensal, com fechamento do atendimento (pagamento ou falta), cancelamento e remarcação pelo painel.
+- **Bloqueios**: folga, feriado ou férias, de um profissional ou da empresa toda, por dia inteiro ou por horário. Nesses períodos o cliente não consegue agendar. Ao bloquear, o painel avisa quais atendimentos já marcados caem no período, sem cancelar nada sozinho. Só dono e administrador criam e removem.
 - **Solicitações**: aprovar ou recusar com confirmação. Aprovar abre uma ordem de serviço.
 - **Ordens de serviço** com status, histórico de mudanças e veículo, quando houver.
 - **Clientes** com busca, filtro de quem está sem retorno há 30 dias, edição, histórico completo (atendimentos, pedidos e ordens) e exclusão de dados (LGPD).
@@ -172,6 +173,7 @@ As migrations ficam em `supabase/migrations/` e precisam ser aplicadas **na orde
 | 18 | `20261116001700_limite_pedidos_de_orcamento.sql` | Limite de tentativas nos pedidos de orçamento |
 | 19 | `20261116001800_indices_de_consulta.sql` | Índices das consultas mais usadas |
 | 20 | `20261116001900_remarcar_pelo_painel.sql` | Remarcação de atendimento pelo painel |
+| 21 | `20261116002000_bloqueio_de_agenda.sql` | Criação de bloqueio de agenda, com a lista de atendimentos atingidos |
 
 Em *Authentication > Providers*, mantenha o login por e-mail e senha habilitado. Para testes locais, desative a confirmação obrigatória de e-mail se quiser entrar logo após o cadastro.
 
@@ -196,9 +198,9 @@ O projeto roda na Vercel, com o diretório `web/` como raiz do build. Configure 
 npm run test:db
 ```
 
-Resultado esperado: as quatro suítes com todas as verificações em `PASS` (24, 21, 14 e 21 verificações).
+Resultado esperado: as cinco suítes com todas as verificações em `PASS` (24, 21, 14, 21 e 25 verificações).
 
-**Web** (dentro de `web/`). Testes unitários das funções puras de mapeamento e do CSV (42 testes):
+**Web** (dentro de `web/`). Testes unitários das funções puras de mapeamento e do CSV (63 testes):
 
 ```bash
 cd web
