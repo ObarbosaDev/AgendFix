@@ -66,12 +66,14 @@ Barbearia, oficina mecânica, advocacia, clínica ou consultório, pet shop, lav
 - Pedido de orçamento ou visita para serviços que não estão na lista.
 - Consulta, remarcação e cancelamento pelo link recebido na confirmação.
 - Acompanhamento do pedido de orçamento pelo link.
+- Fila de espera: quando o dia está lotado, o cliente deixa nome e telefone e pode sair da fila quando quiser. O dia só aceita fila se realmente não houver horário livre.
 
 ### Para a empresa (painel)
 
 - **Visão geral** com indicadores e gráficos que mudam conforme o modelo de negócio.
 - **Agenda** nas visões diária, semanal e mensal, com fechamento do atendimento (pagamento ou falta), cancelamento e remarcação pelo painel.
 - **Bloqueios**: folga, feriado ou férias, de um profissional ou da empresa toda, por dia inteiro ou por horário. Nesses períodos o cliente não consegue agendar. Ao bloquear, o painel avisa quais atendimentos já marcados caem no período, sem cancelar nada sozinho. Só dono e administrador criam e removem.
+- **Fila de espera**: quando um atendimento é cancelado e o horário fica livre, as 3 pessoas mais antigas daquele dia, cujo serviço realmente cabe na vaga, são marcadas como avisadas. O painel traz o link do WhatsApp com a mensagem pronta. Cada pessoa é avisada uma vez.
 - **Solicitações**: aprovar ou recusar com confirmação. Aprovar abre uma ordem de serviço.
 - **Ordens de serviço** com status, histórico de mudanças e veículo, quando houver.
 - **Clientes** com busca, filtro de quem está sem retorno há 30 dias, edição, histórico completo (atendimentos, pedidos e ordens) e exclusão de dados (LGPD).
@@ -174,6 +176,9 @@ As migrations ficam em `supabase/migrations/` e precisam ser aplicadas **na orde
 | 19 | `20261116001800_indices_de_consulta.sql` | Índices das consultas mais usadas |
 | 20 | `20261116001900_remarcar_pelo_painel.sql` | Remarcação de atendimento pelo painel |
 | 21 | `20261116002000_bloqueio_de_agenda.sql` | Criação de bloqueio de agenda, com a lista de atendimentos atingidos |
+| 22 | `20261116002100_fila_de_espera.sql` | Tabela da fila de espera, com RLS e telefone único por dia |
+| 23 | `20261116002200_entrar_e_sair_da_fila.sql` | Entrar e sair da fila sem login, com limites contra abuso |
+| 24 | `20261116002300_aviso_da_fila_no_cancelamento.sql` | Cancelamento avisa a fila e registra a notificação |
 
 Em *Authentication > Providers*, mantenha o login por e-mail e senha habilitado. Para testes locais, desative a confirmação obrigatória de e-mail se quiser entrar logo após o cadastro.
 
@@ -198,9 +203,9 @@ O projeto roda na Vercel, com o diretório `web/` como raiz do build. Configure 
 npm run test:db
 ```
 
-Resultado esperado: as cinco suítes com todas as verificações em `PASS` (24, 21, 14, 21 e 25 verificações).
+Resultado esperado: as cinco suítes com todas as verificações em `PASS` (24, 21, 14, 21, 25 e 41 verificações).
 
-**Web** (dentro de `web/`). Testes unitários das funções puras de mapeamento e do CSV (63 testes):
+**Web** (dentro de `web/`). Testes unitários das funções puras de mapeamento e do CSV (76 testes):
 
 ```bash
 cd web
@@ -258,7 +263,7 @@ AgendFix/
 
 ## Limitações conhecidas
 
-- Notificações por e-mail e integração com Google Agenda ainda não estão implementadas. A confirmação é registrada na fila, mas o envio depende de um provedor ainda não contratado.
+- Notificações por e-mail e integração com Google Agenda ainda não estão implementadas. A confirmação do agendamento e o aviso da fila de espera são registrados na fila de notificações, mas o envio depende de um provedor ainda não contratado. Por enquanto a equipe avisa quem está na fila pelo link do WhatsApp no painel.
 - A proteção contra robôs (CAPTCHA) ainda não está ligada nos formulários públicos.
 - O token de consulta aparece na URL. Ele pode ficar no histórico do navegador e em logs de acesso.
 - O painel ainda não passou por uma rodada completa de testes manuais no navegador depois da separação em camadas (services, mappers e dto).
