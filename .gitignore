@@ -1,1 +1,4 @@
 node_modules/
+
+# Estado local da CLI do Supabase (projeto vinculado)
+supabase/.temp/
